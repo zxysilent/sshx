@@ -73,6 +73,7 @@ func TestParseHostIPv6(t *testing.T) {
 }
 
 func TestBuildAuthMethodsEnvExpansion(t *testing.T) {
+	t.Setenv("USERPROFILE", t.TempDir())
 	os.Setenv("PASS_FUZZ", "my-pw")
 	defer os.Unsetenv("PASS_FUZZ")
 

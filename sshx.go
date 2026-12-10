@@ -1,9 +1,11 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/user"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -82,7 +84,7 @@ func (c *sshCfg) bindFlags(fs *flag.FlagSet) {
 	fs.IntVarP(&c.port, "port", "p", c.port, "SSH port")
 	fs.StringVarP(&c.user, "user", "u", c.user, "SSH username")
 	fs.StringVarP(&c.passwd, "passwd", "P", c.passwd, "SSH password (supports $VAR env refs; default $SSHX_PASSWD)")
-	fs.StringVarP(&c.key, "identity", "i", "", "private key path (~/.ssh/id_rsa)")
+	fs.StringVarP(&c.key, "identity", "i", "", "private key path (omit to use platform defaults)")
 	fs.DurationVarP(&c.timeout, "timeout", "t", c.timeout, "connection timeout")
 	fs.StringArrayVarP(&c.jumps, "jump", "J", nil, "jump/bastion host (repeatable for chain)")
 	fs.BoolVar(&c.strictHostKey, "strict-host-key", c.strictHostKey, "verify host keys against known_hosts")
@@ -246,28 +248,46 @@ type scpEndpoint struct {
 	path     string
 }
 
+// parseScpEndpoint 区分本地文件路径和包含主机名的远端路径。
 func parseScpEndpoint(raw string) (scpEndpoint, error) {
-	for _, sep := range []string{":/", ":~/", ":./"} {
-		if idx := strings.Index(raw, sep); idx >= 0 {
-			hostSpec := raw[:idx]
-			if hostSpec == "" {
-				return scpEndpoint{}, fmt.Errorf("missing remote host in %q", raw)
-			}
-			if hc := parseHost(hostSpec); hc.Port != 0 {
-				return scpEndpoint{}, fmt.Errorf("remote endpoint port is not supported in %q: use -p/--port", raw)
-			}
-			return scpEndpoint{
-				raw:      raw,
-				remote:   true,
-				hostSpec: hostSpec,
-				path:     raw[idx+1:],
-			}, nil
+	local := scpEndpoint{raw: raw, path: raw}
+	if filepath.VolumeName(raw) != "" {
+		// 本机盘符或共享名的优先级高于远端分隔符。
+		return local, nil
+	}
+	for idx := range raw {
+		if raw[idx] != ':' || !isScpRemotePath(raw[idx+1:]) {
+			// 继续查找紧接远端路径的分隔符。
+			continue
 		}
+		hostSpec := raw[:idx]
+		if hostSpec == "" {
+			return scpEndpoint{}, errors.New("missing remote host")
+		}
+		if hc := parseHost(hostSpec); hc.Port != 0 {
+			// 保留 -p 作为远端端口的入口。
+			return scpEndpoint{}, errors.New("remote endpoint port is not supported: use -p/--port")
+		}
+		return scpEndpoint{raw: raw, remote: true, hostSpec: hostSpec, path: raw[idx+1:]}, nil
 	}
 	if strings.Contains(raw, ":") {
-		return scpEndpoint{}, fmt.Errorf("ambiguous remote path %q: use host:/path, host:~/path, or host:./path", raw)
+		// 拒绝没有明确路径前缀的远端参数。
+		return scpEndpoint{}, errors.New("ambiguous remote path: use host:/path, host:~/path, host:./path, or host:C:/path")
 	}
-	return scpEndpoint{raw: raw, path: raw}, nil
+	return local, nil
+}
+
+// isScpRemotePath 判断路径是否以远端 SCP 支持的路径格式开头。
+func isScpRemotePath(path string) bool {
+	if strings.HasPrefix(path, "/") || strings.HasPrefix(path, "~/") || strings.HasPrefix(path, "./") {
+		return true
+	}
+	// 盘符后的冒号可能是行内密码和主机之后的路径分隔符。
+	if len(path) < 3 || path[1] != ':' || (path[2] != '/' && path[2] != '\\') || strings.ContainsRune(path[2:], ':') {
+		return false
+	}
+	drive := path[0]
+	return 'A' <= drive && drive <= 'Z' || 'a' <= drive && drive <= 'z'
 }
 
 func runScp(raw []string) {
@@ -343,7 +363,7 @@ func printUsage() {
 		"  -p, --port int        SSH port (default 22)\n"+
 		"  -u, --user string     SSH username\n"+
 		"  -P, --passwd string   SSH password (supports $VAR env refs; default $SSHX_PASSWD)\n"+
-		"  -i, --identity        private key path (~/.ssh/id_rsa)\n"+
+		"  -i, --identity        private key path (omit to use platform defaults)\n"+
 		"  -t, --timeout         connection timeout (default 10s)\n"+
 		"  -J, --jump strings    jump/bastion host (repeatable for chain)\n"+
 		"      --strict-host-key verify host keys against known_hosts (default off)\n"+
