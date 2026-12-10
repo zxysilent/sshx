@@ -41,6 +41,13 @@ func newTestSSHServer(t *testing.T) *testSSHServer {
 		},
 	}
 
+	return newTestSSHServerWithConfig(t, config)
+}
+
+// newTestSSHServerWithConfig 启动使用指定认证方式的回环 SSH 服务。
+func newTestSSHServerWithConfig(t *testing.T, config *ssh.ServerConfig) *testSSHServer {
+	t.Helper()
+
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatalf("generate key: %v", err)

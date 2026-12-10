@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -454,6 +455,10 @@ func TestParseScpEndpoint_RemoteForms(t *testing.T) {
 		{"ipv6", "user@[::1]:/tmp/a", "user@[::1]", "/tmp/a"},
 		{"home path", "host:~/a", "host", "~/a"},
 		{"dot path", "host:./a", "host", "./a"},
+		{"remote windows backslash", "user@host:" + `D:\files\sample.txt`, "user@host", `D:\files\sample.txt`},
+		{"remote windows slash with ipv6", "user@[::1]:D:/files/sample.txt", "user@[::1]", "D:/files/sample.txt"},
+		{"inline password resembling windows path", `user:C:\pass@host:/tmp/a`, `user:C:\pass@host`, "/tmp/a"},
+		{"colon in remote path", "host:./file:/sample.txt", "host", "./file:/sample.txt"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -469,6 +474,23 @@ func TestParseScpEndpoint_RemoteForms(t *testing.T) {
 			}
 			if ep.path != tt.path {
 				t.Errorf("path = %q, want %q", ep.path, tt.path)
+			}
+		})
+	}
+}
+
+func TestParseScpEndpointWindowsLocal(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows 本地路径测试")
+	}
+	for _, path := range []string{`C:\files\sample.txt`, "D:/files/sample.txt", "D:sample.txt", `\\server\share\sample.txt`} {
+		t.Run(path, func(t *testing.T) {
+			endpoint, err := parseScpEndpoint(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if endpoint.remote || endpoint.path != path {
+				t.Fatalf("endpoint = %+v, want local path %q", endpoint, path)
 			}
 		})
 	}
@@ -952,6 +974,7 @@ func TestSSHCfgConnect_PortFromHost(t *testing.T) {
 }
 
 func TestBuildAuthMethods_EnvExpansionInPassword(t *testing.T) {
+	t.Setenv("USERPROFILE", t.TempDir())
 	os.Setenv("MYPW", "env-pw-value")
 	defer os.Unsetenv("MYPW")
 
