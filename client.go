@@ -9,6 +9,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -78,21 +79,45 @@ func parseHost(raw string) hostConfig {
 	return cfg
 }
 
-// buildAuthMethods returns ssh.AuthMethod slice from key file and/or password.
+// buildAuthMethods 按私钥、密码的顺序创建 SSH 认证方式。
 func buildAuthMethods(username, password, keyPath string) ([]ssh.AuthMethod, error) {
-	authMethods := []ssh.AuthMethod{}
-	resolvedKey := keyPath
-	if resolvedKey == "" {
-		if u, lookupErr := user.Lookup(username); lookupErr == nil {
-			resolvedKey = filepath.Join(u.HomeDir, ".ssh", "id_rsa")
+	// 1. 确定可尝试的私钥路径。
+	var keyPaths []string
+	switch {
+	case keyPath != "":
+		// 显式指定私钥时，只尝试这个文件。
+		keyPaths = []string{keyPath}
+	case runtime.GOOS == "windows":
+		// 从运行 sshx 的 Windows 用户目录查找默认私钥。
+		if home, err := os.UserHomeDir(); err == nil {
+			sshDir := filepath.Join(home, ".ssh")
+			keyPaths = []string{filepath.Join(sshDir, "id_ed25519"), filepath.Join(sshDir, "id_rsa")}
+		}
+	default:
+		// 沿用其他平台按登录用户名查找 id_rsa 的方式。
+		if u, err := user.Lookup(username); err == nil {
+			keyPaths = []string{filepath.Join(u.HomeDir, ".ssh", "id_rsa")}
 		}
 	}
-	if resolvedKey != "" {
-		if privateKey, readErr := os.ReadFile(resolvedKey); readErr == nil {
-			if signer, parseErr := ssh.ParsePrivateKey(privateKey); parseErr == nil {
-				authMethods = append(authMethods, ssh.PublicKeys(signer))
-			}
+
+	// 2. 把可用私钥放进同一个 SSH 公钥认证方式，依次尝试后再使用密码。
+	var signers []ssh.Signer
+	for _, path := range keyPaths {
+		privateKey, err := os.ReadFile(path)
+		if err != nil {
+			// 跳过缺失或不可读的私钥。
+			continue
 		}
+		signer, err := ssh.ParsePrivateKey(privateKey)
+		if err != nil {
+			// 让其他候选私钥或密码继续参与认证。
+			continue
+		}
+		signers = append(signers, signer)
+	}
+	authMethods := []ssh.AuthMethod{}
+	if len(signers) != 0 {
+		authMethods = append(authMethods, ssh.PublicKeys(signers...))
 	}
 	if password != "" {
 		authMethods = append(authMethods, ssh.Password(expandEnv(password)))

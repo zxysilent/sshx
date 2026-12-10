@@ -261,6 +261,7 @@ func TestParseHost(t *testing.T) {
 }
 
 func TestBuildAuthMethods(t *testing.T) {
+	t.Setenv("USERPROFILE", t.TempDir())
 	// Only password
 	methods, err := buildAuthMethods("test", "pass123", "")
 	if err != nil {

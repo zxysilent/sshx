@@ -66,7 +66,7 @@ sshx scp -J bastion 192.168.1.10:/etc/hostname ./hostname.txt
 | `-p` | `22` | SSH 端口 |
 | `-u` | 当前用户 | SSH 用户名 |
 | `-P` | `$SSHX_PASSWD` | SSH 密码（支持 `$VAR` 展开） |
-| `-i` | `~/.ssh/id_rsa` | 私钥路径 |
+| `-i` | 按平台查找 | 私钥路径 |
 | `-t` | `10s` | 连接超时 |
 | `-J` | 无 | 跳板机（可多次指定，链式） |
 | `--strict-host-key` | `false` | 严格校验主机密钥 |
@@ -129,7 +129,7 @@ sshx scp 192.168.1.10:/var/log/app.log ./app.log
 sshx scp -J 192.168.1.10 ./config.yaml 192.168.1.20:/tmp/config.yaml
 ```
 
-远端路径格式：`[用户名[:密码]@]主机:/path`。端口统一使用 `-p` 指定。
+远端路径格式：`[用户名[:密码]@]主机:/path`。端口统一使用 `-p` 指定。Windows 客户端的本地路径可以直接使用 `C:\files\example.txt` 或 `C:/files/example.txt`。
 
 ## 跳板机 (`-J`)
 
@@ -148,7 +148,7 @@ sshx scp -J 192.168.1.10 ./local.txt 192.168.1.20:/tmp/remote.txt
 
 ## 认证策略
 
-1. **私钥优先**: `-i` 路径或 `~/.ssh/id_rsa`
+1. **私钥优先**：指定 `-i` 时只使用该文件。省略时，Windows 依次尝试当前用户的 `.ssh/id_ed25519` 和 `.ssh/id_rsa`，其他平台使用登录用户名对应的本地账户的 `.ssh/id_rsa`。
 2. **密码回退**: `-P` 参数 → `$SSHX_PASSWD` 环境变量 → `-H` 行内指定
 3. **报错退出**: 全部不可用时报错
 
