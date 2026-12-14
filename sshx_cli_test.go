@@ -974,7 +974,7 @@ func TestSSHCfgConnect_PortFromHost(t *testing.T) {
 }
 
 func TestBuildAuthMethods_EnvExpansionInPassword(t *testing.T) {
-	t.Setenv("USERPROFILE", t.TempDir())
+	setTestIdentityHome(t, t.TempDir())
 	os.Setenv("MYPW", "env-pw-value")
 	defer os.Unsetenv("MYPW")
 
