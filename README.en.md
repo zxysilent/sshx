@@ -145,7 +145,7 @@ sshx scp -J 192.168.1.10 ./local.txt 192.168.1.20:/tmp/remote.txt
 
 ## Authentication Strategy
 
-1. **Private key first**. If `-i` is set, only that file is used. Otherwise, Windows tries `.ssh/id_ed25519` and `.ssh/id_rsa` in the current user’s profile, in that order. Other platforms look up the local account matching the SSH username and try its `.ssh/id_rsa`.
+1. **Private key first**. If `-i` is set, only that file is used. Otherwise, Windows and Linux try `.ssh/id_ed25519` and `.ssh/id_rsa` in the current user’s profile, in that order. Other platforms look up the local account matching the SSH username and try its `.ssh/id_rsa`.
 2. **Password fallback**: `-P` flag → `$SSHX_PASSWD` env var → inline `-H user:pass@host`
 3. **Error**: exits if neither is available
 

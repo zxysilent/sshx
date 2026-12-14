@@ -260,8 +260,15 @@ func TestParseHost(t *testing.T) {
 	}
 }
 
+// setTestIdentityHome 将默认私钥查找限制在测试目录。
+func setTestIdentityHome(t *testing.T, home string) {
+	t.Helper()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+}
+
 func TestBuildAuthMethods(t *testing.T) {
-	t.Setenv("USERPROFILE", t.TempDir())
+	setTestIdentityHome(t, t.TempDir())
 	// Only password
 	methods, err := buildAuthMethods("test", "pass123", "")
 	if err != nil {

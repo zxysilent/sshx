@@ -87,8 +87,8 @@ func buildAuthMethods(username, password, keyPath string) ([]ssh.AuthMethod, err
 	case keyPath != "":
 		// 显式指定私钥时，只尝试这个文件。
 		keyPaths = []string{keyPath}
-	case runtime.GOOS == "windows":
-		// 从运行 sshx 的 Windows 用户目录查找默认私钥。
+	case runtime.GOOS == "windows" || runtime.GOOS == "linux":
+		// 从运行 sshx 的本机用户目录查找默认私钥。
 		if home, err := os.UserHomeDir(); err == nil {
 			sshDir := filepath.Join(home, ".ssh")
 			keyPaths = []string{filepath.Join(sshDir, "id_ed25519"), filepath.Join(sshDir, "id_rsa")}

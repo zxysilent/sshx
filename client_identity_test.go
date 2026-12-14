@@ -1,4 +1,4 @@
-//go:build windows
+//go:build windows || linux
 
 package main
 
@@ -17,9 +17,9 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-func TestWindowsDefaultIdentity(t *testing.T) {
+func TestDefaultIdentity(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("USERPROFILE", home)
+	setTestIdentityHome(t, home)
 	sshDir := filepath.Join(home, ".ssh")
 	if err := os.Mkdir(sshDir, 0o700); err != nil {
 		t.Fatal(err)
